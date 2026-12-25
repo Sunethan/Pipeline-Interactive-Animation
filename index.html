@@ -29,6 +29,17 @@
   body { margin:0; display:grid; justify-items:center; align-items:center;
     min-height:100vh; min-height:100svh; padding:16px clamp(12px,3vw,32px) }
   main { width:min(100%,800px); min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
+  .languages {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); justify-self:center;
+    width:min(100%,324px); padding:3px; border-radius:14px; background:var(--control);
+  }
+  .languages label{position:relative;cursor:pointer}
+  .languages input{position:absolute;margin:0;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .languages span{display:grid;place-items:center;min-height:36px;font-size:14px;border-radius:11px}
+  .languages input:checked + span{background:var(--foreground);color:var(--background);font-weight:550}
+  .languages input:focus-visible + span{outline:3px solid var(--flow);outline-offset:2px}
+  @media(hover:hover){.languages label:hover input:not(:checked) + span{background:var(--line)}}
+  @media(forced-colors:active){.languages input:checked + span{outline:2px solid Highlight}}
   .diagram { width:100%; display:block; overflow:visible }
   .diagram text { fill:var(--foreground); font-family:inherit }
   .text-small {font-size:13px}
@@ -57,6 +68,18 @@
   @media(max-width:375px){.wdr-key{column-gap:8px;font-size:12px}}
   @media(max-width:530px){.diagram{font-size:14px}}
   @media(max-height:700px) and (min-width:630px){main{width:min(100%,max(582px,100svh - 90px));gap:10px}body{padding:8px}}
+  main:not(:lang(zh)) .wdr-stage{grid-auto-rows:1fr;max-width:780px}
+  main:not(:lang(zh)) .btn{font-size:14px;line-height:1.25;white-space:normal;text-wrap:balance;padding:6px 3px}
+  @media(max-width:729px){
+    main:not(:lang(zh)) .wdr-stage{grid-template-columns:repeat(3,minmax(0,1fr));max-width:480px}
+  }
+  @media(max-width:600px){
+    main:not(:lang(zh)) .wdr-key{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;column-gap:20px}
+  }
+  @media(max-width:374px){
+    main:not(:lang(zh)) .btn{font-size:13px}
+    .languages span{font-size:13px}
+  }
   .pulse{opacity:0;pointer-events:none}
   @media (prefers-reduced-motion:no-preference){
     .pulse{animation:current-flow 4.5s linear both}
@@ -70,6 +93,11 @@
 </head>
 <body>
 <main id="washer-drain-restriction" aria-label="洗衣機與洗手檯排水示意圖">
+  <div class="languages" role="radiogroup" aria-label="語言">
+    <label lang="zh-Hant-TW"><input type="radio" name="lang" value="zh-TW" checked><span>繁體中文</span></label>
+    <label lang="en"><input type="radio" name="lang" value="en"><span>English</span></label>
+    <label lang="nl"><input type="radio" name="lang" value="nl"><span>Nederlands</span></label>
+  </div>
   <div class="wdr-key text-small">
     <span><i></i>排水</span>
     <span><i class="bubbles"></i>泡沫</span>
@@ -88,18 +116,136 @@
   <div class="desc" role="status" aria-live="polite"></div>
   <script>
   (()=>{
+    const languages = {
+      'zh-TW': {
+        tag: 'zh-Hant-TW', title: '洗衣機與洗手檯排水示意圖', language: '語言', group: '比較排水情況',
+        legend: ['排水','泡沫','溢出或逆流','推測管線'],
+        stages: ['正常排水','管口漏水','裝密封套','洗臉冒泡','洗衣逆流','逐漸退水'],
+        machine: '洗衣機', off: '洗衣機關閉', stopped: '幫浦停止',
+        pipe: '排水立管', spill: '立管口溢水', seal: '橡膠密封套', rising: '立管水位上升',
+        hose: '波紋排水軟管', trap: '存水彎', bottle: '瓶式\n存水彎', overflow: '溢水管',
+        basin: '洗手檯', bubbles: '溢水孔冒泡', backflow: '盆底冒污水', draining: '洗手檯退水',
+        bend: '灰色排水彎管', wall: '入牆', down: '液態水向下排', moreFoam: '水面再起泡',
+        junction: '可能的匯流處', shared: '共用支管', main: '流向大樓排水主管',
+        compact: {off: '未開機', rising: '水位上升', down: '水向下'},
+        conditions: ['假設管路暢通','假設部分堵塞','假設仍有堵塞','假設管道變窄','假設堵塞加重','假設堵塞加重'],
+        flows: ['排水順暢','仍有水流出','仍有水流出','排水跟得上進水','排水趕不上進水','積水逐漸流走'],
+        layout: '左邊的洗衣機有獨立立管與存水彎。右邊洗手檯的瓶式存水彎經左側灰管進牆。虛線表示可能的匯流路徑。',
+        names: [
+          '正常排水',
+          '早期漏水的假設情境，匯流後的共用支管已局部堵塞，立管水位上升至管口。',
+          '加裝密封套後，假設共用支管仍有同樣的局部堵塞。',
+          '洗衣機關閉，盆內有大量泡沫，溢水孔內也有小泡沫。',
+          '假設同一處堵塞加重，洗衣機排水時污水逆流到洗手檯。',
+          '幫浦停止後水位下降'
+        ],
+        details: [
+          '下游能及時排走兩邊流入的水。',
+          '若下游排水不及，水可能從立管口溢出。',
+          '裝套後近一年未見漏水，堵塞仍可能存在。',
+          '泡沫可隨空氣上升，管路暢通時也可能發生。',
+          '共用支管排水不及，污水經盆底湧入。',
+          '幫浦停止，積水仍能從剩餘的通道排走。'
+        ]
+      },
+      en: {
+        tag: 'en', title: 'Washing machine and washbasin drainage', language: 'Language', group: 'Compare drainage scenarios',
+        legend: ['Drainage','Foam','Overflow or backflow','Possible pipe route'],
+        stages: ['Normal flow','Pipe overflow','Seal fitted','Basin foam','Backflow','Water recedes'],
+        machine: 'Washing machine', off: 'Washer off', stopped: 'Pump off',
+        pipe: 'Standpipe', spill: 'Standpipe overflows', seal: 'Rubber seal', rising: 'Water level rises',
+        hose: 'Corrugated hose', trap: 'Trap', bottle: 'Bottle trap', overflow: 'Overflow pipe',
+        basin: 'Washbasin', bubbles: 'Foam at the overflow', backflow: 'Wastewater rises', draining: 'Basin drains',
+        bend: 'Grey drain elbow', wall: 'Wall', down: 'Water flows down', moreFoam: 'More foam forms',
+        junction: 'Possible junction', shared: 'Shared drain', main: 'To the building’s main drain',
+        compact: {
+          machine: 'Washer', spill: 'Standpipe\noverflows', rising: 'Water rises', overflow: 'Overflow',
+          bubbles: 'Foam at the\noverflow', backflow: 'Wastewater\nrises', down: 'Water drains'
+        },
+        conditions: ['Clear pipe?','Partial blockage?','Still blocked?','Narrower pipe?','Worse blockage?','Worse blockage?'],
+        flows: ['Drains freely','Some water drains','Some water drains','Drain keeps up','Drain can’t keep up','Water slowly drains'],
+        layout: 'On the left, the washing machine has its own standpipe and trap. On the right, a grey pipe runs left from the washbasin’s bottle trap into the wall. Dashed lines show where the pipes may join. ',
+        names: [
+          'Normal drainage',
+          'One possible cause of the earlier leak is a partial blockage in the shared drain. Water rises to the top of the standpipe.',
+          'The shared drain may still be partly blocked after the rubber seal is fitted.',
+          'The washing machine is off. Foam fills the basin and small bubbles appear in the overflow opening.',
+          'A blockage at the same spot may have worsened. Wastewater flows back into the basin when the washing machine drains.',
+          'The water level falls after the pump stops.'
+        ],
+        details: [
+          'The drain can handle water from both the washing machine and the basin at the same time.',
+          'If the drain cannot keep up, water may spill over the top of the standpipe.',
+          'No leaks were seen for almost a year after the seal was fitted. The blockage may still be there.',
+          'Rising air can carry foam up through the overflow even when the pipe is clear.',
+          'The shared drain cannot keep up. Wastewater rises through the drain at the bottom of the basin.',
+          'The pump has stopped. Water drains through the remaining opening in the pipe.'
+        ]
+      },
+      nl: {
+        tag: 'nl', title: 'Afvoer van de wasmachine en de wastafel', language: 'Taal', group: 'Afvoersituaties vergelijken',
+        legend: ['Afvoer','Schuim','Overloop of terugstroming','Vermoedelijk leidingverloop'],
+        stages: ['Normale afvoer','Buis loopt over','Met afdichting','Schuim','Terugstroom','Water zakt'],
+        machine: 'Wasmachine', off: 'Wasmachine uit', stopped: 'Pomp uit',
+        pipe: 'Afvoerbuis', spill: 'Buis loopt over', seal: 'Rubberen afdichting', rising: 'Waterpeil stijgt',
+        hose: 'Geribbelde slang', trap: 'Sifon', bottle: 'Flessifon', overflow: 'Overloopbuis',
+        basin: 'Wastafel', bubbles: 'Schuim uit de overloop', backflow: 'Vuil water komt omhoog', draining: 'Wastafel loopt leeg',
+        bend: 'Grijze afvoerbocht', wall: 'Muur', down: 'Water stroomt omlaag', moreFoam: 'Opnieuw schuim',
+        junction: 'Mogelijke aansluiting', shared: 'Gedeelde afvoer', main: 'Naar de hoofdafvoer van het gebouw',
+        compact: {
+          off: 'Uit', seal: 'Rubberen\nafdichting', rising: 'Peil stijgt', overflow: 'Overloop',
+          bubbles: 'Schuim uit\nde overloop', backflow: 'Vuil water\nkomt omhoog', draining: 'Water zakt',
+          down: 'Water omlaag', main: 'Naar de hoofdafvoer'
+        },
+        conditions: ['Vrije afvoer?','Deels verstopt?','Nog verstopt?','Vernauwing?','Erger verstopt?','Erger verstopt?'],
+        flows: ['Water loopt vlot weg','Beperkte afvoer','Beperkte afvoer','Afvoer volstaat','Afvoer te traag','Water zakt langzaam'],
+        layout: 'Links heeft de wasmachine een eigen verticale afvoerbuis met sifon. Rechts loopt een grijze buis van de flessifon van de wastafel naar links de muur in. De stippellijnen geven aan waar de afvoeren mogelijk samenkomen. ',
+        names: [
+          'Normale afvoer',
+          'Een mogelijke verklaring voor de eerdere lekkage is een gedeeltelijke verstopping in de gedeelde afvoer. Het water stijgt tot aan de rand van de afvoerbuis.',
+          'Na plaatsing van de rubberen afdichting is de gedeelde afvoer mogelijk nog even sterk verstopt.',
+          'De wasmachine staat uit. Er zit veel schuim in de wastafel en er zijn kleine belletjes in de overloopopening.',
+          'Mogelijk is de verstopping op dezelfde plek erger geworden. Als de wasmachine water afpompt, stroomt er vuil water terug in de wastafel.',
+          'Het waterpeil daalt nadat de pomp is gestopt.'
+        ],
+        details: [
+          'De afvoer kan het water van de wasmachine en de wastafel tegelijk verwerken.',
+          'Als het water niet snel genoeg wegloopt, kan de afvoerbuis van de wasmachine overlopen.',
+          'Na plaatsing van de afdichting was er bijna een jaar lang geen lek meer te zien. De verstopping kan er nog steeds zijn.',
+          'Lucht kan schuim mee omhoog voeren, ook als de afvoer niet verstopt is.',
+          'De gedeelde afvoer kan het water niet snel genoeg verwerken. Vuil water komt via het afvoergat omhoog in de wastafel.',
+          'De pomp is gestopt. Het opgehoopte water loopt weg door de opening die nog vrij is.'
+        ]
+      }
+    };
+
     const root=document.getElementById('washer-drain-restriction');
-    const svg=root.querySelector('.diagram'), btns=[...root.querySelectorAll('button')],desc=root.querySelector('.desc');
+    const svg=root.querySelector('.diagram'), desc=root.querySelector('.desc');
+    const stage=root.querySelector('.wdr-stage'), btns=[...stage.querySelectorAll('button')];
+    const legend=root.querySelectorAll('.wdr-key span');
+    const picker=root.querySelector('.languages'), radios=[...picker.querySelectorAll('input')];
     const anchors=['normal','leak','seal','foam','backflow','recede'];
     const fromURL=()=>{ const i=anchors.indexOf(location.hash.slice(1));return i===-1?1:i; };
-    let state=fromURL(), width=0;
-    const details=['下游能及時排走兩邊流入的水。','若下游排水不及，水可能從立管口溢出。','裝套後近一年未見漏水，堵塞仍可能存在。','泡沫可隨空氣上升，管路暢通時也可能發生。','共用支管排水不及，污水經盆底湧入。','幫浦停止，積水仍能從剩餘的通道排走。'];
-    const names=['正常排水','早期漏水的假設情境，匯流後的共用支管已局部堵塞，立管水位上升至管口。','加裝密封套後，假設共用支管仍有同樣的局部堵塞。','洗衣機關閉，盆內有大量泡沫，溢水孔內也有小泡沫。','假設同一處堵塞加重，洗衣機排水時污水逆流到洗手檯。','幫浦停止後水位下降'];
+    let state=fromURL(), width=0, language;
+
+    function setLanguage(code){
+      language=languages[code];
+      document.documentElement.lang=language.tag;
+      document.title=language.title;
+      root.setAttribute('aria-label',language.title);
+      picker.setAttribute('aria-label',language.language);
+      radios.forEach(el=>el.checked=el.value===code);
+      stage.setAttribute('aria-label',language.group);
+      btns.forEach((el,i)=>el.textContent=language.stages[i]);
+      legend.forEach((el,i)=>el.lastChild.textContent=language.legend[i]);
+    }
     function draw(){
       const w=svg.getBoundingClientRect().width;
       if(w<1)return;
       width=w;
       const small=w<510, r=Math.min(1.19,Math.max(.61,w/605)), u=Math.min(1.16,Math.max(.77,w/600));
+      const t=small ? {...language,...language.compact} : language;
+      const latin=language!==languages['zh-TW'];
       const b='var(--background)',e='var(--edge)',h='var(--hair)',m='var(--metal)',blue='var(--flow)',orange='var(--back)',water='var(--water)',pool='var(--pool)';
       const normal=state===0, former=state===1, sealed=state===2, foam=state===3, now=state===4, drain=state===5;
       const running=!drain&&!foam, tap=normal||foam, green='var(--foam)';
@@ -109,12 +255,17 @@
       const hoseX=w*.254, topY=cap+6*u, machineW=.213*w, ml=w*.012, machineH=Math.min(188*u,machineW*1.35), mw=machineW;
       const tw=22*r,fw=Math.max(3,r*4.4), ys=cap-33*u;
       const trapR=31*r, side=sx-20*r, bot=out+38*r;
-      let s='<title id="wdr-svgtitle">'+names[state]+'</title><desc id="wdr-svgdesc">左邊的洗衣機有獨立立管與存水彎。右邊洗手檯的瓶式存水彎經左側灰管進牆。虛線表示可能的匯流路徑。'+details[state]+'</desc>';
+      let s='<title id="wdr-svgtitle">'+t.names[state]+'</title><desc id="wdr-svgdesc">'+t.layout+t.details[state]+'</desc>';
       const add=t=>s+=t;
       const path=(d,c=e,sw=1.25,f='none',ext='')=>add('<path d="'+d+'" stroke="'+c+'" stroke-width="'+sw+'" fill="'+f+'" stroke-linejoin="round" stroke-linecap="round" '+ext+'/>');
       const box=(x,y,W,H,rr=0,f=b,c=e,sw=1.2)=>add('<rect x="'+x+'" y="'+y+'" width="'+W+'" height="'+H+'" rx="'+rr+'" fill="'+f+'" stroke="'+c+'" stroke-width="'+sw+'"/>');
       const dot=(x,y,R,f=b,c=e,sw=1)=>add('<circle cx="'+x+'" cy="'+y+'" r="'+R+'" fill="'+f+'" stroke="'+c+'" stroke-width="'+sw+'"/>');
-      const label=(x,y,t,anchor='middle',bold=false,sub=false)=>add('<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" dominant-baseline="central" font-weight="'+(bold?500:400)+'" '+(sub?'class="text-small"':'')+'>'+t+'</text>');
+      function label(x,y,text,anchor='middle',bold=false,sub=false){
+        const lines=text.split('\n'), spacing=sub?17:20;
+        add('<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" dominant-baseline="central" font-weight="'+(bold?500:400)+'" '+(sub?'class="text-small"':'')+'>');
+        lines.forEach((line,i)=>add('<tspan x="'+x+'" y="'+(y+i*spacing)+'">'+line+'</tspan>'));
+        add('</text>');
+      }
       const lead=(d,x,y)=>{path(d,e,1);dot(x,y,2,e,'none')};
       function flow(d,c=blue,sw=fw,reverse=false){
         path(d,c,sw);
@@ -177,16 +328,20 @@
       }
       path('M'+(ml+mw*.08)+' '+(topY+machineH*.92)+'h'+(mw*.84),h,1);
       dot(ml+mw*.835,topY+machineH*.859,mw*.044,b,h);
-      label(wx,topY-19,foam?(small?'未開機':'洗衣機關閉'):drain?'幫浦停止':'洗衣機','middle',true,w<390&&!running);
-      const washWords=former?'立管口溢水':normal?'排水立管':'橡膠密封套';
+      // Leave space for the hose and two-line headings on narrow screens.
+      const narrow=language===languages.nl && w<410 && running;
+      const machineWords=foam?t.off:drain?t.stopped:t.machine;
+      label(narrow?ml:wx,narrow?cap-36*u-8:topY-19,machineWords,narrow?'start':'middle',true,(latin&&w<640)||(w<390&&!running));
+      const washWords=former?t.spill:normal?t.pipe:t.seal;
       const capLabel=w*.38;
-      label(capLabel,19,washWords,'middle',true);
-      lead('M'+capLabel+' 33 L'+capLabel+' '+(cap-24*u)+' L'+(ax+tw*.59)+' '+(former?cap-13*r:cap-2),ax+tw*.59,former?cap-13*r:cap-2);
+      const heading=(x,words)=>label(x,words.includes('\n')?11:19,words,'middle',true,latin&&small);
+      heading(capLabel,washWords);
+      lead('M'+capLabel+' '+(latin&&small?39:33)+' L'+capLabel+' '+(cap-24*u)+' L'+(ax+tw*.59)+' '+(former?cap-13*r:cap-2),ax+tw*.59,former?cap-13*r:cap-2);
       if(w>=590){
-        label(ml+2,topY+machineH+22,'波紋排水軟管','start',false,true);
-        lead('M'+(ml+97)+' '+(topY+machineH+21)+' H'+hoseX+' V'+(pumpY-4),hoseX,pumpY-4);
+        label(ml+2,topY+machineH+22,t.hose,'start',false,true);
+        lead('M'+(ml+(latin?121:97))+' '+(topY+machineH+21)+' H'+hoseX+' V'+(pumpY-4),hoseX,pumpY-4);
       }
-      label(ax,wall+22*u,'存水彎','end',false,small);
+      label(ax,wall+22*u,t.trap,'end',false,small);
       lead('M'+(ax+5*r)+' '+(wall+22*u)+' L'+(ax+21*r)+' '+(low+bend+9*r),ax+21*r,low+bend+9*r);
       const outlet='M'+(sx-5*r)+' '+out+' H'+(elbow+16*r)+' Q'+elbow+' '+out+' '+elbow+' '+(out+16*r)+' V'+wall;
       pipe(outlet,tw,'var(--hair)');
@@ -207,13 +362,8 @@
       path('M'+(x0-1)+' '+(out+30*r)+'H'+(x1+1),e,1.1);
       box(sx-16*r,y0-7*r,32*r,11*r,2.4,m,e);
       path('M'+(sx-(foam?12:8)*r)+' '+(y0+1)+' V'+(bot-12*r)+' M'+(sx+(foam?12:9)*r)+' '+(bot-12*r)+' V'+(y0+1),e,1.3);
-      if(!small){
-        label(x1+11,out+12*r,'瓶式','start');
-        label(x1+11,out+12*r+20,'存水彎','start');
-      }else{
-        label(x1+6,out+12*r,'瓶式','start',false,true);
-        label(x1+6,out+12*r+17,'存水彎','start',false,true);
-      }
+      if(small&&latin)label(sx+14*r,out+63*r+13,t.bottle,'middle',false,true);
+      else label(x1+(small?6:11),out+12*r,t.bottle,'start',false,small);
       const basinW=w*.413, bx=sx-basinW/2, bx2=bx+basinW, faucetX=bx+basinW*.176, ofx=bx2-basinW*.093;
       const ovY=high+13*u, ovX=bx2-2*r, inletY=bowl+24*u;
       const overflow='M'+ofx+' '+ovY+' H'+ovX+' V'+(bowl+12*u)+' Q'+ovX+' '+inletY+' '+(bx2-16*r)+' '+inletY+' H'+(sx+tw*(foam?.65:.49));
@@ -222,7 +372,7 @@
         const held='M'+ovX+' '+(bowl-(now?30:15)*u)+' V'+(bowl+12*u)+' Q'+ovX+' '+inletY+' '+(bx2-16*r)+' '+inletY+' H'+(sx+tw*.5);
         path(held,now?pool:water,tw*.49,'none','style="stroke-linecap:butt"');
       }
-      label(bx2+3,bowl+45*u,'溢水管','end',false,true);
+      label(latin&&small?w-1:bx2+3,bowl+45*u,t.overflow,'end',false,true);
       const inner='M'+(bx+6*r)+' '+high+' Q'+(bx+12*r)+' '+bowl+' '+(sx-12*r)+' '+bowl+' H'+(sx+12*r)+' Q'+(bx2-12*r)+' '+bowl+' '+(bx2-6*r)+' '+high;
       add('<clipPath id="wdr-basin"><path d="'+inner+'Z"/></clipPath>');
       path('M'+bx+' '+high+' Q'+(bx+7*r)+' '+(bowl+9*r)+' '+(sx-10*r)+' '+(bowl+9*r)+' H'+(sx+10*r)+' Q'+(bx2-7*r)+' '+(bowl+9*r)+' '+bx2+' '+high+' Z',e,1.3,m);
@@ -243,12 +393,14 @@
       const faucet='M'+faucetX+' '+(high-2)+' V'+(high-24*u)+' q0 '+(-8*u)+' '+(9*r)+' '+(-8*u)+' h'+(24*r)+' v'+(5*u);
       pipe(faucet,8*r,m);
       path('M'+(faucetX-5*r)+' '+(high-44*u)+' h'+(20*r)+' M'+faucetX+' '+(high-43*u)+' v'+(10*u),e,2.5);
-      label(sx+12*r,19,foam?'溢水孔冒泡':now?'盆底冒污水':drain?'洗手檯退水':'洗手檯','middle',true);
+      const basinWords=foam?t.bubbles:now?t.backflow:drain?t.draining:t.basin;
+      heading(sx+12*r,basinWords);
       if(tap)flow('M'+(faucetX+33*r)+' '+(high-25*u)+' V'+(bowl-22*u)+' Q'+(faucetX+33*r)+' '+(bowl-4*u)+' '+downX+' '+(bowl-4*u),blue,2.2);
-      if(!small&&!foam)label(elbow-16*r,out-61*u,'灰色排水彎管','end',false,true);
+      if(!small&&!foam)label(elbow-16*r,out-61*u,t.bend,'end',false,true);
       if(!small&&!foam)lead('M'+(elbow-11*r)+' '+(out-60*u)+' L'+(elbow+6*r)+' '+(out-5*r),elbow+6*r,out-5*r);
-      label(mid,wall-(w<335?23*u:0),'入牆','middle',false,true);
-      
+      const wallLabelY=w<335||(small&&latin) ? wall-23*u : wall;
+      label(mid,wallLabelY,t.wall,'middle',false,true);
+
       if(running){
         flow(hose,blue,fw*.8);
         flow(trapLeft);flow(leftRun);
@@ -263,7 +415,7 @@
         dot(ax+32*r,cap+42*r,3*r,orange,'none');
         arrow(ax+7*r,cap+6*r,-90,orange,.67);
         const lx=ax+tw*.9, ly=cap+42*r+16;
-        label(lx,ly,small?'水位上升':'立管水位上升','start',false,true);
+        label(lx,ly,t.rising,'start',false,true);
         path('M'+(ax+7*r)+' '+(cap+54*r)+' V'+(cap+30*r),orange,Math.max(1.7,fw*.55));
         arrow(ax+7*r,cap+30*r,-90,orange,.72);
       }
@@ -299,10 +451,10 @@
         bubbles(ofx,ovY,[[-4,2,2.6],[2,1,3.4],[0,-3,2.4],[-3,5,3.2],[3,5,2],[-7,5,1.7]]);
         bubbles(ovX,bowl,[[0,2,3.2],[-1,-4,2.3]]);
         bubbles(ovX-17*r,inletY,[[0,0,3.1],[-6,0,2.6]]);
-        lead('M'+(sx+23*r)+' 33 L'+(ofx-3*r)+' '+(ovY-10*r),ofx-3*r,ovY-10*r);
-        label(sx-21*r,bowl+35*u,small?'水向下':'液態水向下排','end',false,true);
+        lead('M'+(sx+23*r)+' '+(latin&&small?39:33)+' L'+(ofx-3*r)+' '+(ovY-10*r),ofx-3*r,ovY-10*r);
+        label(sx-21*r,bowl+35*u,t.down,'end',false,true);
         if(!small){
-          label(sx-53*r,out-40*r,'水面再起泡','end',false,true);
+          label(sx-53*r,out-40*r,t.moreFoam,'end',false,true);
           lead('M'+(sx-48*r)+' '+(out-36*r)+' L'+(sx-16*r)+' '+(out-14*r),sx-16*r,out-14*r);
         }
       }
@@ -318,27 +470,40 @@
       dot(mid,join,fw*.94,blue,'none');
       arrow(mid,end-3,90,blue,normal?1:.86);
       const dx=commonW*.5+(small?9:15);
-      label(mid-dx,join+12*u,'可能的匯流處','end',false,small);
-      label(mid+dx,join+12*u,'共用支管','start',false,small);
-      const stateLabels=['假設管路暢通','假設部分堵塞','假設仍有堵塞','假設管道變窄','假設堵塞加重','假設堵塞加重'];
-      label(mid+dx,choke,stateLabels[state],'start',true,small);
-      label(mid-dx,choke,['排水順暢','仍有水流出','仍有水流出','排水跟得上進水','排水趕不上進水','積水逐漸流走'][state],'end',false,small);
-      label(mid,end+19,'流向大樓排水主管','middle',false,small);
+      label(mid-dx,join+12*u,t.junction,'end',false,small);
+      label(mid+dx,join+12*u,t.shared,'start',false,small);
+      label(mid+dx,choke,t.conditions[state],'start',true,small);
+      label(mid-dx,choke,t.flows[state],'end',false,small);
+      label(mid,end+19,t.main,'middle',false,small);
       svg.setAttribute('viewBox','0 0 '+w+' '+(end+34));
       svg.style.height=(end+34)+'px';
       svg.innerHTML=s;
-      desc.textContent=details[state];
+      desc.textContent=t.details[state];
     }
     function select(j){
       state=j;
       btns.forEach((el,k)=>el.setAttribute('aria-pressed',String(j===k)));
       draw();
     }
+    // Keep the language in the query and the original scenario in the fragment.
+    function updateURL(url){
+      try {history.replaceState(null,'',url)} catch (_) { /* Some local previews restrict URL changes. */ }
+    }
+    picker.addEventListener('change',event=>{
+      const code=event.target.value;
+      setLanguage(code);
+      const url=new URL(location.href);
+      url.searchParams.set('lang',code);
+      updateURL(url);
+      draw();
+    });
     btns.forEach((button,j)=>button.addEventListener('click',()=>{
       select(j);
-      try {history.replaceState(null,'','#'+anchors[j])} catch (_) { /* Local previews can restrict URL changes. */ }
+      updateURL('#'+anchors[j]);
     }));
     window.addEventListener('hashchange',()=>select(fromURL()));
+    const requested=new URLSearchParams(location.search).get('lang');
+    setLanguage(radios.some(el=>el.value===requested)?requested:'zh-TW');
     function resized(){if(Math.abs(svg.getBoundingClientRect().width-width)>.1)draw()}
     if('ResizeObserver' in window)new ResizeObserver(resized).observe(root);
     else window.addEventListener('resize',resized);
