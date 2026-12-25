@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>洗衣機與洗手檯排水示意圖</title>
+<style>
+  :root{
+    color-scheme:light dark;
+    --background:#fff; --foreground:#1e2936;
+    --flow:#1474ca; --foam:#008179; --back:#cb4a0f;
+    --edge:#7e8995; --hair:#acb6be; --metal:#e8edf1;
+    --water:#d5ecff; --pool:#ffe2cc; --control:#f2f5f8; --line:#d6dde4;
+    font:16px/1.5 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif;
+    background:var(--background);color:var(--foreground);-webkit-text-size-adjust:100%;
+  }
+  @media (prefers-color-scheme:dark) {
+    :root{
+      --background:#12181e; --foreground:#e8eff5;
+      --flow:#79bcff; --foam:#5adaC4; --back:#ff9259;
+      --edge:#92a0ad; --hair:#617283; --metal:#2c3742;
+      --water:#203e5c; --pool:#55301e; --control:#212c36; --line:#3a4957;
+    }
+  }
+  * { box-sizing:border-box }
+  body { margin:0; display:grid; justify-items:center; align-items:center;
+    min-height:100vh; min-height:100svh; padding:16px clamp(12px,3vw,32px) }
+  main { width:min(100%,800px); min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
+  .diagram { width:100%; display:block; overflow:visible }
+  .diagram text { fill:var(--foreground); font-family:inherit }
+  .text-small {font-size:13px}
+  .wdr-key{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 20px}
+  .wdr-key span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .wdr-key i{display:inline-block;width:19px;border-top:3px solid var(--flow)}
+  .wdr-key .bubbles{border-top:4px dotted var(--foam)}
+  .wdr-key .return{border-top-color:var(--back)}
+  .wdr-key .guess{border-top:2px dashed var(--edge)}
+  .wdr-stage{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;max-width:698px;width:100%;margin:auto}
+  .btn { appearance:none; border:1px solid var(--line);font:inherit;font-size:15px;
+    background:var(--control);color:var(--foreground);padding:8px 2px;min-height:44px;
+    border-radius:12px;cursor:pointer; touch-action:manipulation;white-space:nowrap }
+  @media(hover:hover){ .btn:hover{border-color:var(--foreground)} }
+  .btn[aria-pressed=true]{background:var(--foreground);color:var(--background);border-color:var(--foreground);font-weight:550}
+  .btn:focus-visible {outline:3px solid var(--flow);outline-offset:2px}
+  .desc{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  @media(max-width:629px) {
+    body{padding:10px 12px}
+    main{gap:12px}
+    .wdr-stage{grid-template-columns:repeat(3,minmax(0,1fr)); max-width:440px}
+    .wdr-key{column-gap:12px}
+    .wdr-key i{width:14px}
+    .wdr-key span{gap:4px}
+  }
+  @media(max-width:375px){.wdr-key{column-gap:8px;font-size:12px}}
+  @media(max-width:530px){.diagram{font-size:14px}}
+  @media(max-height:700px) and (min-width:630px){main{width:min(100%,max(582px,100svh - 90px));gap:10px}body{padding:8px}}
+  .pulse{opacity:0;pointer-events:none}
+  @media (prefers-reduced-motion:no-preference){
+    .pulse{animation:current-flow 4.5s linear both}
+    .pulse.reverse{animation-name:reverse-flow}
+    .moving-foam{animation:bubbles-up 4.5s linear both}
+    @keyframes current-flow{0%{stroke-dashoffset:0;opacity:0}4%,94%{opacity:.82}100%{stroke-dashoffset:-336;opacity:0}}
+    @keyframes reverse-flow{0%{stroke-dashoffset:0;opacity:0}4%,94%{opacity:.82}100%{stroke-dashoffset:336;opacity:0}}
+    @keyframes bubbles-up{from{stroke-dashoffset:0}to{stroke-dashoffset:-95}}
+  }
+</style>
+</head>
+<body>
+<main id="washer-drain-restriction" aria-label="洗衣機與洗手檯排水示意圖">
+  <div class="wdr-key text-small">
+    <span><i></i>排水</span>
+    <span><i class="bubbles"></i>泡沫</span>
+    <span><i class="return"></i>溢出或逆流</span>
+    <span><i class="guess"></i>推測管線</span>
+  </div>
+  <svg class="diagram" role="img" aria-labelledby="wdr-svgtitle wdr-svgdesc" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div class="wdr-stage" role="group" aria-label="比較排水情況">
+    <button class="btn" type="button" aria-pressed="false">正常排水</button>
+    <button class="btn" type="button" aria-pressed="true">管口漏水</button>
+    <button class="btn" type="button" aria-pressed="false">裝密封套</button>
+    <button class="btn" type="button" aria-pressed="false">洗臉冒泡</button>
+    <button class="btn" type="button" aria-pressed="false">洗衣逆流</button>
+    <button class="btn" type="button" aria-pressed="false">逐漸退水</button>
+  </div>
+  <div class="desc" role="status" aria-live="polite"></div>
+  <script>
+  (()=>{
+    const root=document.getElementById('washer-drain-restriction');
+    const svg=root.querySelector('.diagram'), btns=[...root.querySelectorAll('button')],desc=root.querySelector('.desc');
+    const anchors=['normal','leak','seal','foam','backflow','recede'];
+    const fromURL=()=>{ const i=anchors.indexOf(location.hash.slice(1));return i===-1?1:i; };
+    let state=fromURL(), width=0;
+    const details=['下游能及時排走兩邊流入的水。','若下游排水不及，水可能從立管口溢出。','裝套後近一年未見漏水，堵塞仍可能存在。','泡沫可隨空氣上升，管路暢通時也可能發生。','共用支管排水不及，污水經盆底湧入。','幫浦停止，積水仍能從剩餘的通道排走。'];
+    const names=['正常排水','早期漏水的假設情境，匯流後的共用支管已局部堵塞，立管水位上升至管口。','加裝密封套後，假設共用支管仍有同樣的局部堵塞。','洗衣機關閉，盆內有大量泡沫，溢水孔內也有小泡沫。','假設同一處堵塞加重，洗衣機排水時污水逆流到洗手檯。','幫浦停止後水位下降'];
+    function draw(){
+      const w=svg.getBoundingClientRect().width;
+      if(w<1)return;
+      width=w;
+      const small=w<510, r=Math.min(1.19,Math.max(.61,w/605)), u=Math.min(1.16,Math.max(.77,w/600));
+      const b='var(--background)',e='var(--edge)',h='var(--hair)',m='var(--metal)',blue='var(--flow)',orange='var(--back)',water='var(--water)',pool='var(--pool)';
+      const normal=state===0, former=state===1, sealed=state===2, foam=state===3, now=state===4, drain=state===5;
+      const running=!drain&&!foam, tap=normal||foam, green='var(--foam)';
+      const early=former||sealed;
+      const cap=90*u+14, high=cap-8*u, bowl=high+57*u, out=bowl+102*u, wall=out+52*u, join=wall+69*u, choke=join+58*u, end=choke+54*u;
+      const ax=w*.317, ux=w*.413, aEnd=w*.452, sx=w*.758, elbow=w*.622, mid=w*.537;
+      const hoseX=w*.254, topY=cap+6*u, machineW=.213*w, ml=w*.012, machineH=Math.min(188*u,machineW*1.35), mw=machineW;
+      const tw=22*r,fw=Math.max(3,r*4.4), ys=cap-33*u;
+      const trapR=31*r, side=sx-20*r, bot=out+38*r;
+      let s='<title id="wdr-svgtitle">'+names[state]+'</title><desc id="wdr-svgdesc">左邊的洗衣機有獨立立管與存水彎。右邊洗手檯的瓶式存水彎經左側灰管進牆。虛線表示可能的匯流路徑。'+details[state]+'</desc>';
+      const add=t=>s+=t;
+      const path=(d,c=e,sw=1.25,f='none',ext='')=>add('<path d="'+d+'" stroke="'+c+'" stroke-width="'+sw+'" fill="'+f+'" stroke-linejoin="round" stroke-linecap="round" '+ext+'/>');
+      const box=(x,y,W,H,rr=0,f=b,c=e,sw=1.2)=>add('<rect x="'+x+'" y="'+y+'" width="'+W+'" height="'+H+'" rx="'+rr+'" fill="'+f+'" stroke="'+c+'" stroke-width="'+sw+'"/>');
+      const dot=(x,y,R,f=b,c=e,sw=1)=>add('<circle cx="'+x+'" cy="'+y+'" r="'+R+'" fill="'+f+'" stroke="'+c+'" stroke-width="'+sw+'"/>');
+      const label=(x,y,t,anchor='middle',bold=false,sub=false)=>add('<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" dominant-baseline="central" font-weight="'+(bold?500:400)+'" '+(sub?'class="text-small"':'')+'>'+t+'</text>');
+      const lead=(d,x,y)=>{path(d,e,1);dot(x,y,2,e,'none')};
+      function flow(d,c=blue,sw=fw,reverse=false){
+        path(d,c,sw);
+        path(d,b,Math.max(1.2,sw*.69),'none',
+          'class="pulse'+(reverse?' reverse':'')+'" stroke-dasharray="6 22"');
+      }
+      function arrow(x,y,angle,c=blue,a=1){
+        const q=Math.max(3.9,6.1*r)*a;
+        add('<g transform="translate('+x+' '+y+') rotate('+angle+')">');
+        path('M'+(-q)+' '+(-q)+'L0 0L'+(-q)+' '+q,c,Math.max(1.9,fw*.75)*a);
+        add('</g>');
+      }
+      function pipe(d,size=tw,fill=m){
+        path(d,e,size+2.25);path(d,fill,size);
+      }
+      const dash='stroke-dasharray="5 5" style="stroke-linecap:butt"';
+      const leftRun='M'+aEnd+' '+wall+' V'+(join-39*u)+' Q'+aEnd+' '+(join-28*u)+' '+(aEnd+9*r)+' '+(join-22*u)+' L'+mid+' '+join;
+      const rightRun='M'+elbow+' '+wall+' V'+(join-39*u)+' Q'+elbow+' '+(join-28*u)+' '+(elbow-9*r)+' '+(join-22*u)+' L'+mid+' '+join;
+      const tail='M'+mid+' '+join+' V'+end;
+      const branches=leftRun+' '+rightRun, commonW=Math.max(22,tw*1.50);
+      path(tail,e,commonW+3,'none',dash);
+      path(branches,e,tw+3,'none',dash);
+      path(tail,b,commonW,'none','style="stroke-linecap:butt"');
+      path(branches,b,tw);
+      path(tail,normal||foam?m:water,commonW-1,'none','style="stroke-linecap:butt"');
+      path(branches,m,tw-1);
+      if(early||now)path(branches,water,tw-1);
+      const bend=(ux-ax)/2, low=out+8*u, turn=out-12*u;
+      const trapLeft='M'+ax+' '+cap+' V'+low+' a'+bend+' '+bend+' 0 0 0 '+(2*bend)+' 0 V'+turn+' Q'+ux+' '+(turn-12*r)+' '+(ux+11*r)+' '+(turn-12*r)+' H'+(aEnd-7*r)+' Q'+aEnd+' '+(turn-12*r)+' '+aEnd+' '+turn+' V'+wall;
+      const pumpY=topY+machineH*.77;
+      const hose='M'+(ml+mw-2)+' '+pumpY+' H'+(hoseX-6*r)+' Q'+hoseX+' '+pumpY+' '+hoseX+' '+(pumpY-12*r)+' V'+(cap-6*u)+' C'+hoseX+' '+ys+' '+ax+' '+ys+' '+ax+' '+(cap-6*u)+' V'+(cap+18*r);
+      const wallMark=(x)=>{dot(x,wall,tw*.82,b,h,1.1);dot(x,wall,tw*.655,m,e,1.2)};
+      wallMark(aEnd);wallMark(elbow);
+      pipe(trapLeft);
+      if(early||now)path(trapLeft,water,tw-1,'none','style="stroke-linecap:butt"');
+      if(!running){
+        path('M'+ax+' '+(turn+5*r)+' V'+low+' a'+bend+' '+bend+' 0 0 0 '+(2*bend)+' 0 V'+(turn+5*r),water,tw-1,'none','style="stroke-linecap:butt"');
+      }
+      box(ax-tw*.62,cap-1,tw*1.24,tw*.73,2,m,e);
+      if(early||now)box(ax-tw*.48,cap+1,tw*.96,tw*.74,1,water,'none');
+      pipe(hose,tw*.52,b);
+      path(hose,h,tw*.54,'none','stroke-dasharray="1.25 3.5" style="stroke-linecap:butt"');
+      if(!former&&!normal)box(ax-tw*.75,cap-3.5*r,tw*1.5,8*r,2.1,e,e,1);
+      const wx=ml+mw/2, wy=topY+machineH*.57;
+      box(ml+3,topY-2,mw,machineH,6*r,m,e);
+      box(ml,topY,mw,machineH,6*r,b,e);
+      box(ml+1,topY+1,mw-2,machineH*.188,4*r,m,'none');
+      path('M'+ml+' '+(topY+machineH*.19)+'h'+mw,h,1.2);
+      box(ml+mw*.08,topY+machineH*.06,mw*.25,machineH*.026,1.5,h,'none');
+      dot(wx,topY+machineH*.095,mw*.061,b,e);
+      path('M'+wx+' '+(topY+machineH*.095)+'l'+(3*r)+' '+(-4*r),e,1);
+      box(ml+mw*.667,topY+machineH*.055,mw*.25,machineH*.075,1,e,'none');
+      dot(wx,wy,mw*.339,m,h);dot(wx,wy,mw*.278,b,e);
+      add('<clipPath id="wdr-drum"><circle cx="'+wx+'" cy="'+wy+'" r="'+mw*.265+'"/></clipPath>');
+      if(running){
+        const wave=wy-mw*.021;
+        path('M'+(wx-mw*.3)+' '+wave+'q'+(mw*.14)+' '+(-mw*.09)+' '+(mw*.30)+' 0 t'+(mw*.3)+' 0 v'+(mw*.34)+'h'+(-mw*.6)+'Z',blue,.95,water,'clip-path="url(#wdr-drum)"');
+        dot(wx-mw*.095,wy+mw*.085,mw*.036,b,blue,.8);
+        dot(wx+mw*.12,wy+mw*.147,mw*.022,b,blue,.8);
+      }
+      path('M'+(ml+mw*.08)+' '+(topY+machineH*.92)+'h'+(mw*.84),h,1);
+      dot(ml+mw*.835,topY+machineH*.859,mw*.044,b,h);
+      label(wx,topY-19,foam?(small?'未開機':'洗衣機關閉'):drain?'幫浦停止':'洗衣機','middle',true,w<390&&!running);
+      const washWords=former?'立管口溢水':normal?'排水立管':'橡膠密封套';
+      const capLabel=w*.38;
+      label(capLabel,19,washWords,'middle',true);
+      lead('M'+capLabel+' 33 L'+capLabel+' '+(cap-24*u)+' L'+(ax+tw*.59)+' '+(former?cap-13*r:cap-2),ax+tw*.59,former?cap-13*r:cap-2);
+      if(w>=590){
+        label(ml+2,topY+machineH+22,'波紋排水軟管','start',false,true);
+        lead('M'+(ml+97)+' '+(topY+machineH+21)+' H'+hoseX+' V'+(pumpY-4),hoseX,pumpY-4);
+      }
+      label(ax,wall+22*u,'存水彎','end',false,small);
+      lead('M'+(ax+5*r)+' '+(wall+22*u)+' L'+(ax+21*r)+' '+(low+bend+9*r),ax+21*r,low+bend+9*r);
+      const outlet='M'+(sx-5*r)+' '+out+' H'+(elbow+16*r)+' Q'+elbow+' '+out+' '+elbow+' '+(out+16*r)+' V'+wall;
+      pipe(outlet,tw,'var(--hair)');
+      if(early)path(outlet,water,tw-1);
+      box(elbow+22*r,out-tw*.59,14*r,tw*1.18,1.5,m,e);
+      const downX=foam?sx-5*r:sx;
+      const drainTube='M'+sx+' '+(bowl-4)+' V'+(out-3*r);
+      pipe(drainTube,foam?tw*1.33:tw,now?pool:drain?water:b);
+      if(early){
+        const waterTop=bowl+(former?62:46)*u;
+        path('M'+sx+' '+waterTop+' V'+out,water,tw-1,'none','style="stroke-linecap:butt"');
+        path('M'+(sx-tw*.47)+' '+waterTop+' h'+(tw*.94),blue,1.3);
+      }
+      const x0=sx-trapR,x1=sx+trapR, y0=out-26*r;
+      box(x0,y0,2*trapR,89*r,17*r,early?water:now?pool:b,e,1.5);
+      box(x0+1,out-6*r,2*trapR-2,67*r,15*r,now?pool:water,'none');
+      box(x0+1,out-6*r,trapR*2-2,21*r,0,now?pool:water,'none');
+      path('M'+(x0-1)+' '+(out+30*r)+'H'+(x1+1),e,1.1);
+      box(sx-16*r,y0-7*r,32*r,11*r,2.4,m,e);
+      path('M'+(sx-(foam?12:8)*r)+' '+(y0+1)+' V'+(bot-12*r)+' M'+(sx+(foam?12:9)*r)+' '+(bot-12*r)+' V'+(y0+1),e,1.3);
+      if(!small){
+        label(x1+11,out+12*r,'瓶式','start');
+        label(x1+11,out+12*r+20,'存水彎','start');
+      }else{
+        label(x1+6,out+12*r,'瓶式','start',false,true);
+        label(x1+6,out+12*r+17,'存水彎','start',false,true);
+      }
+      const basinW=w*.413, bx=sx-basinW/2, bx2=bx+basinW, faucetX=bx+basinW*.176, ofx=bx2-basinW*.093;
+      const ovY=high+13*u, ovX=bx2-2*r, inletY=bowl+24*u;
+      const overflow='M'+ofx+' '+ovY+' H'+ovX+' V'+(bowl+12*u)+' Q'+ovX+' '+inletY+' '+(bx2-16*r)+' '+inletY+' H'+(sx+tw*(foam?.65:.49));
+      pipe(overflow,tw*.66,b);path(overflow,h,tw*.65,'none','stroke-dasharray="1.1 3.4" style="stroke-linecap:butt"');
+      if(now||drain){
+        const held='M'+ovX+' '+(bowl-(now?30:15)*u)+' V'+(bowl+12*u)+' Q'+ovX+' '+inletY+' '+(bx2-16*r)+' '+inletY+' H'+(sx+tw*.5);
+        path(held,now?pool:water,tw*.49,'none','style="stroke-linecap:butt"');
+      }
+      label(bx2+3,bowl+45*u,'溢水管','end',false,true);
+      const inner='M'+(bx+6*r)+' '+high+' Q'+(bx+12*r)+' '+bowl+' '+(sx-12*r)+' '+bowl+' H'+(sx+12*r)+' Q'+(bx2-12*r)+' '+bowl+' '+(bx2-6*r)+' '+high;
+      add('<clipPath id="wdr-basin"><path d="'+inner+'Z"/></clipPath>');
+      path('M'+bx+' '+high+' Q'+(bx+7*r)+' '+(bowl+9*r)+' '+(sx-10*r)+' '+(bowl+9*r)+' H'+(sx+10*r)+' Q'+(bx2-7*r)+' '+(bowl+9*r)+' '+bx2+' '+high+' Z',e,1.3,m);
+      path(inner,e,1.2,b);
+      const level=bowl-(now?30:drain?15:tap?6:0)*u;
+      if(!former&&!sealed){
+        const basinWater=now?pool:water;
+        add('<g clip-path="url(#wdr-basin)">');
+        path('M'+bx+' '+level+'q'+(basinW*.125)+' '+(-6*r)+' '+(basinW*.25)+' 0 t'+(basinW*.25)+' 0t'+(basinW*.25)+' 0t'+(basinW*.25)+' 0v'+(60*u)+'h'+(-basinW)+'Z',now?orange:blue,1.35,basinWater);
+        if(now){
+          [[-43,3,4],[-33,0,6],[-24,2,3],[24,3,4],[33,0,5],[42,2,3],[52,4,2]].forEach(([x,y,d])=>dot(sx+x*r,level+y*r,d*r,b,orange,.9));
+          dot(sx-32*r,level+13*r,2*r,e,'none');dot(sx+23*r,level+9*r,2.5*r,e,'none');
+        }
+        add('</g>');
+      }
+      box(sx-14*r,bowl-2,28*r,6*r,2.5,e,e);
+      dot(ofx,high+13*u,4.2*r,e,b,.7);
+      const faucet='M'+faucetX+' '+(high-2)+' V'+(high-24*u)+' q0 '+(-8*u)+' '+(9*r)+' '+(-8*u)+' h'+(24*r)+' v'+(5*u);
+      pipe(faucet,8*r,m);
+      path('M'+(faucetX-5*r)+' '+(high-44*u)+' h'+(20*r)+' M'+faucetX+' '+(high-43*u)+' v'+(10*u),e,2.5);
+      label(sx+12*r,19,foam?'溢水孔冒泡':now?'盆底冒污水':drain?'洗手檯退水':'洗手檯','middle',true);
+      if(tap)flow('M'+(faucetX+33*r)+' '+(high-25*u)+' V'+(bowl-22*u)+' Q'+(faucetX+33*r)+' '+(bowl-4*u)+' '+downX+' '+(bowl-4*u),blue,2.2);
+      if(!small&&!foam)label(elbow-16*r,out-61*u,'灰色排水彎管','end',false,true);
+      if(!small&&!foam)lead('M'+(elbow-11*r)+' '+(out-60*u)+' L'+(elbow+6*r)+' '+(out-5*r),elbow+6*r,out-5*r);
+      label(mid,wall-(w<335?23*u:0),'入牆','middle',false,true);
+      
+      if(running){
+        flow(hose,blue,fw*.8);
+        flow(trapLeft);flow(leftRun);
+        arrow(hoseX,(pumpY+cap)/2,-90,blue,.9);
+        arrow(ax,(cap+low)/2,90);arrow((ax+ux)/2,low+bend,0);
+        arrow(aEnd,wall-16*u,90);
+        arrow(aEnd+8*r,join-23*u,48);
+      }
+      if(former){
+        const spill='M'+(ax+7*r)+' '+(cap+32*r)+' V'+(cap+6*r)+' q0 '+(-19*r)+' '+(12*r)+' '+(-19*r)+' q'+(13*r)+' 0 '+(13*r)+' '+(20*r)+' v'+(22*r);
+        flow(spill,orange,fw);arrow(ax+32*r,cap+28*r,90,orange);
+        dot(ax+32*r,cap+42*r,3*r,orange,'none');
+        arrow(ax+7*r,cap+6*r,-90,orange,.67);
+        const lx=ax+tw*.9, ly=cap+42*r+16;
+        label(lx,ly,small?'水位上升':'立管水位上升','start',false,true);
+        path('M'+(ax+7*r)+' '+(cap+54*r)+' V'+(cap+30*r),orange,Math.max(1.7,fw*.55));
+        arrow(ax+7*r,cap+30*r,-90,orange,.72);
+      }
+      const basinRun='M'+elbow+' '+wall+' V'+(out+16*r)+' Q'+elbow+' '+out+' '+(elbow+16*r)+' '+out+' H'+side+' V'+(bot-8*r)+' Q'+side+' '+(bot+6*r)+' '+(side+8*r)+' '+(bot+6*r)+' Q'+downX+' '+(bot+6*r)+' '+downX+' '+(bot-8*r)+' V'+(now?level-11*r:bowl-5*r);
+      if(!former&&!sealed){
+        const c=now?orange:blue, dir=now?-1:1, z=drain||foam?.78:1;
+        flow(rightRun,c,fw*z,now);flow(basinRun,c,fw*z,!now);
+        arrow(elbow,wall-14*u,dir*90,c,z);
+        arrow((elbow+side)/2+4*r,out,now?0:180,c,z);
+        arrow(downX,bowl+40*u,dir*90,c,z);
+        arrow(downX,now?level-11*r:bowl+10*r,dir*90,c,z);
+        arrow(elbow-14*r,join-19*u,now?-35:145,c,z);
+      }
+      if(foam){
+        const gasX=sx+6*r;
+        const bubbles=(x,y,list)=>list.forEach(([dx,dy,size])=>dot(x+dx*r,y+dy*r,size*r,b,green,Math.max(1,1.26*r)));
+        const foamPath='M'+gasX+' '+(out-8*r)+' V'+(inletY+5*r)+' Q'+gasX+' '+inletY+' '+(sx+16*r)+' '+inletY+' H'+(bx2-16*r)+' Q'+ovX+' '+inletY+' '+ovX+' '+(bowl+12*u)+' V'+ovY+' H'+ofx;
+        path(foamPath,green,Math.max(2,3*r),'none','class="moving-foam" stroke-dasharray="1.2 '+(4.5*r)+'"');
+        arrow(gasX,inletY+20*u,-90,green,.72);
+        arrow((gasX+ovX)/2,inletY,0,green,.86);
+        arrow(ovX,ovY+22*u,-90,green,.89);
+        bubbles(sx,out-7*r,[[0,0,3.8],[5,-5,4.2],[1,-10,2.6],[7,-13,2.7]]);
+        add('<g clip-path="url(#wdr-basin)">');
+        for(let band=0;band<3;band++){
+          for(let j=-13;j<=13;j++){
+            const x=sx+(j+(band%2)*.5)*7.5*r;
+            const y=level-(7*band+Math.sin(j*.9+band)*1.6)*r;
+            dot(x,y,(3.4+.85*Math.cos(j+band))*r,b,green,Math.max(.7,.88*r));
+          }
+        }
+        add('</g>');
+        dot(ofx,ovY,7.2*r,b,e,1.5);
+        bubbles(ofx,ovY,[[-4,2,2.6],[2,1,3.4],[0,-3,2.4],[-3,5,3.2],[3,5,2],[-7,5,1.7]]);
+        bubbles(ovX,bowl,[[0,2,3.2],[-1,-4,2.3]]);
+        bubbles(ovX-17*r,inletY,[[0,0,3.1],[-6,0,2.6]]);
+        lead('M'+(sx+23*r)+' 33 L'+(ofx-3*r)+' '+(ovY-10*r),ofx-3*r,ovY-10*r);
+        label(sx-21*r,bowl+35*u,small?'水向下':'液態水向下排','end',false,true);
+        if(!small){
+          label(sx-53*r,out-40*r,'水面再起泡','end',false,true);
+          lead('M'+(sx-48*r)+' '+(out-36*r)+' L'+(sx-16*r)+' '+(out-14*r),sx-16*r,out-14*r);
+        }
+      }
+      if(!normal){
+        const R=commonW/2, q=choke, thin=early?.55:.21;
+        for(const sign of [-1,1]){
+          const x=mid+sign*R;
+          const innerX=mid+sign*R*thin;
+          path('M'+x+' '+(q-24*r)+' Q'+innerX+' '+(q-16*r)+' '+innerX+' '+(q-6*r)+' v'+(12*r)+' Q'+innerX+' '+(q+16*r)+' '+x+' '+(q+24*r)+'Z',e,.8,e);
+        }
+      }
+      flow(tail,blue,normal?fw:early?fw*.83:fw*.55);
+      dot(mid,join,fw*.94,blue,'none');
+      arrow(mid,end-3,90,blue,normal?1:.86);
+      const dx=commonW*.5+(small?9:15);
+      label(mid-dx,join+12*u,'可能的匯流處','end',false,small);
+      label(mid+dx,join+12*u,'共用支管','start',false,small);
+      const stateLabels=['假設管路暢通','假設部分堵塞','假設仍有堵塞','假設管道變窄','假設堵塞加重','假設堵塞加重'];
+      label(mid+dx,choke,stateLabels[state],'start',true,small);
+      label(mid-dx,choke,['排水順暢','仍有水流出','仍有水流出','排水跟得上進水','排水趕不上進水','積水逐漸流走'][state],'end',false,small);
+      label(mid,end+19,'流向大樓排水主管','middle',false,small);
+      svg.setAttribute('viewBox','0 0 '+w+' '+(end+34));
+      svg.style.height=(end+34)+'px';
+      svg.innerHTML=s;
+      desc.textContent=details[state];
+    }
+    function select(j){
+      state=j;
+      btns.forEach((el,k)=>el.setAttribute('aria-pressed',String(j===k)));
+      draw();
+    }
+    btns.forEach((button,j)=>button.addEventListener('click',()=>{
+      select(j);
+      try {history.replaceState(null,'','#'+anchors[j])} catch (_) { /* Local previews can restrict URL changes. */ }
+    }));
+    window.addEventListener('hashchange',()=>select(fromURL()));
+    function resized(){if(Math.abs(svg.getBoundingClientRect().width-width)>.1)draw()}
+    if('ResizeObserver' in window)new ResizeObserver(resized).observe(root);
+    else window.addEventListener('resize',resized);
+    select(state);
+  })();
+  </script>
+</main>
+</body>
+</html>
